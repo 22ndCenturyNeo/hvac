@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive AC Troubleshooting Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Cool Tones -->
+    <!-- Application Structure Plan: The application is designed as a symptom-driven interactive dashboard. Users first select a high-level symptom (e.g., 'Not Cooling'). This action reveals a two-panel diagnostic view: a list of 'Potential Causes' on the left and a detailed 'Diagnosis & Solution' view on the right. Clicking a cause updates the details panel, which includes step-by-step instructions and a data visualization chart comparing repair difficulty and cost. This structure was chosen because it guides the user from a general problem to specific solutions in a logical, task-oriented flow, preventing information overload and making the troubleshooting process more efficient and less intimidating than a linear manual. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Common AC symptoms. Goal: Organize. Viz/Method: Clickable HTML/Tailwind cards. Interaction: Filters content. Justification: Intuitive starting point for diagnosis. Library: N/A.
+        - Report Info: Potential causes for each symptom. Goal: Inform. Viz/Method: Dynamic HTML list. Interaction: Updates details panel on click. Justification: Provides a clear, scannable overview of possibilities. Library: N/A.
+        - Report Info: Repair complexity and cost. Goal: Compare. Viz/Method: Horizontal Bar Chart. Interaction: Dynamically updates with cause selection; tooltips show data. Justification: Visually communicates key decision-making factors (DIY vs. Pro, cost) effectively. Library: Chart.js (Canvas).
+        - Report Info: Step-by-step instructions. Goal: Inform. Viz/Method: Structured text blocks. Interaction: Dynamically displayed. Justification: Delivers clear, actionable guidance. Library: N/A.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 250px;
+            max-height: 300px;
+        }
+        .symptom-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .symptom-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .cause-item.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .cause-item {
+            transition: background-color 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-900">Interactive AC Troubleshooting Guide</h1>
+            <p class="text-lg text-slate-600 mt-2">A professional manual for diagnosing and resolving common air conditioner issues.</p>
+        </header>
+
+        <section id="symptoms-section">
+            <h2 class="text-2xl font-semibold mb-6 text-center">Step 1: Select the Symptom Your AC is Experiencing</h2>
+            <div id="symptoms-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            </div>
+        </section>
+
+        <section id="diagnostic-dashboard" class="hidden mt-12">
+            <div class="bg-white p-6 rounded-2xl shadow-lg">
+                <h2 id="dashboard-title" class="text-3xl font-bold mb-6 text-slate-900 text-center"></h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-1">
+                        <h3 class="text-xl font-semibold mb-4 text-slate-700">Step 2: Select a Potential Cause</h3>
+                        <div id="causes-list" class="space-y-2">
+                        </div>
+                    </div>
+                    <div id="details-panel" class="lg:col-span-2 hidden">
+                        <h3 id="details-title" class="text-2xl font-bold mb-4 text-blue-600"></h3>
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2 text-slate-700">How to Diagnose</h4>
+                                <p id="details-diagnosis" class="text-slate-600 leading-relaxed"></p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2 text-slate-700">Solution</h4>
+                                <p id="details-solution" class="text-slate-600 leading-relaxed"></p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2 text-slate-700 text-center">Repair Analysis</h4>
+                                <div class="chart-container">
+                                    <canvas id="repair-chart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        const acData = {
+            not_turning_on: {
+                title: "AC Won't Turn On",
+                icon: '⚡',
+                causes: [
+                    {
+                        name: "No Power to Unit",
+                        diagnosis: "Check if the unit is plugged in (for window units) or if the circuit breaker has tripped. Look for a tripped breaker in your home's main electrical panel. Also, check the outdoor disconnect switch near the condenser unit.",
+                        solution: "Reset the circuit breaker by flipping it completely off, then back on. If it trips again immediately, do not reset it again and call an electrician. Ensure the disconnect switch is in the 'ON' position.",
+                        difficulty: 1,
+                        cost: 0,
+                    },
+                    {
+                        name: "Incorrect Thermostat Settings",
+                        diagnosis: "Ensure the thermostat is set to 'COOL' and the temperature is set at least 5 degrees below the current room temperature. Check if the thermostat has fresh batteries.",
+                        solution: "Correct the settings on the thermostat. Replace the batteries if they are low or dead. If the display is blank, it's likely a power or battery issue.",
+                        difficulty: 1,
+                        cost: 5,
+                    },
+                    {
+                        name: "Tripped Condensate Overflow Switch",
+                        diagnosis: "The condensate drain pan may be full of water, which triggers a safety switch to shut off the AC to prevent water damage. Look for water in the drain pan near the indoor air handler.",
+                        solution: "The drain line is likely clogged. Use a wet/dry vacuum to clear the clog from the exterior drain pipe. If you're not comfortable doing this, call an HVAC technician.",
+                        difficulty: 3,
+                        cost: 150,
+                    },
+                    {
+                        name: "Faulty Motor or Compressor",
+                        diagnosis: "If you hear a clicking or humming noise but the fan or compressor doesn't start, the issue could be a faulty start capacitor, fan motor, or the compressor itself. This requires professional tools to diagnose.",
+                        solution: "These are complex electrical components. Due to the high voltage and complexity, this repair should only be performed by a qualified HVAC professional.",
+                        difficulty: 5,
+                        cost: 800,
+                    }
+                ]
+            },
+            not_cooling: {
+                title: "AC is On, But Not Cooling",
+                icon: '💨',
+                causes: [
+                    {
+                        name: "Dirty Air Filter",
+                        diagnosis: "A clogged filter restricts airflow, reducing cooling efficiency and potentially causing the evaporator coils to freeze. Visually inspect the air filter; if it's gray, dusty, or you can't see light through it, it's dirty.",
+                        solution: "Replace the disposable filter or clean the reusable one according to the manufacturer's instructions. This should be done every 1-3 months for optimal performance.",
+                        difficulty: 1,
+                        cost: 20,
+                    },
+                    {
+                        name: "Dirty Outdoor Condenser Coils",
+                        diagnosis: "The outdoor unit's fins dissipate heat. If they are covered in dirt, grass, or debris, the unit cannot release heat effectively. Visually inspect the outdoor unit.",
+                        solution: "Turn off power to the unit at the breaker and the disconnect switch. Use a garden hose (not a pressure washer) to gently spray the fins from the inside out to remove debris. Let it dry before restoring power.",
+                        difficulty: 2,
+                        cost: 0,
+                    },
+                    {
+                        name: "Low Refrigerant",
+                        diagnosis: "If the air from the vents isn't cold and you notice ice forming on the copper lines of the outdoor unit, you might be low on refrigerant. This indicates a leak, as refrigerant is not 'used up'.",
+                        solution: "This is not a DIY job. A certified HVAC technician must find and repair the leak, then recharge the system with the correct amount of refrigerant.",
+                        difficulty: 5,
+                        cost: 600,
+                    },
+                    {
+                        name: "Failing Compressor",
+                        diagnosis: "The compressor is the heart of the AC system. If it's failing, the system will not cool. You may hear loud or unusual noises from the outdoor unit. This requires a professional diagnosis.",
+                        solution: "Compressor replacement is a major and expensive repair. A technician will need to confirm the failure and replace the unit. Often, it's more cost-effective to replace the entire condensing unit.",
+                        difficulty: 5,
+                        cost: 2000,
+                    }
+                ]
+            },
+            strange_noises: {
+                title: "AC is Making Strange Noises",
+                icon: '🔊',
+                causes: [
+                    {
+                        name: "Squealing or Screeching",
+                        diagnosis: "A high-pitched squeal often points to a problem with the belt on a belt-driven blower motor or failing bearings in the fan motor.",
+                        solution: "For failing motor bearings, the motor will likely need to be replaced. This is a job for an HVAC professional due to the electrical components involved.",
+                        difficulty: 5,
+                        cost: 500,
+                    },
+                    {
+                        name: "Banging or Clanking",
+                        diagnosis: "Loud banging or clanking noises could indicate a loose or broken part, such as a connecting rod, piston pin, or crankshaft inside the compressor. It could also be a loose blower fan.",
+                        solution: "Immediately turn off the AC to prevent further damage. This type of internal failure requires professional service. The compressor may need to be replaced.",
+                        difficulty: 5,
+                        cost: 1800,
+                    },
+                    {
+                        name: "Clicking or Ticking",
+                        diagnosis: "A repetitive clicking sound when the unit turns on or off can be normal relay operation. However, constant clicking during operation could be a sign of a failing thermostat or a defective electrical control.",
+                        solution: "Check the thermostat for issues. If the noise persists and originates from the unit itself, have a technician inspect the electrical controls and relays.",
+                        difficulty: 4,
+                        cost: 300,
+                    },
+                    {
+                        name: "Debris in Outdoor Unit",
+                        diagnosis: "A buzzing or rattling noise from the outdoor unit can be caused by leaves, twigs, or other debris hitting the fan blades as they spin.",
+                        solution: "Turn off the power to the unit at the breaker and disconnect switch. Remove the top grate and clear out any visible debris. Reassemble before restoring power.",
+                        difficulty: 2,
+                        cost: 0,
+                    }
+                ]
+            },
+            leaking_water: {
+                title: "AC is Leaking Water",
+                icon: '💧',
+                causes: [
+                    {
+                        name: "Clogged Condensate Drain Line",
+                        diagnosis: "This is the most common cause of water leaks. Algae and debris can form a clog in the PVC drain pipe, causing water to back up and overflow from the drain pan.",
+                        solution: "Use a wet/dry shop vacuum to suck the clog out from the exterior termination point of the drain line. You can also pour a solution of distilled vinegar down the line periodically to prevent buildup.",
+                        difficulty: 2,
+                        cost: 0,
+                    },
+                    {
+                        name: "Cracked or Rusted Drain Pan",
+                        diagnosis: "Over time, the drain pan under the indoor evaporator coils can rust or crack, allowing water to leak out. This is more common in older units.",
+                        solution: "The drain pan will need to be replaced. This can be a complex job and is best left to an HVAC professional to ensure proper fit and drainage.",
+                        difficulty: 4,
+                        cost: 400,
+                    },
+                    {
+                        name: "Frozen Evaporator Coils",
+                        diagnosis: "If the evaporator coil freezes, the ice will melt and can overwhelm the drain pan, causing a leak. This is usually a symptom of another problem, like a dirty air filter or low refrigerant.",
+                        solution: "Turn the AC off but leave the fan running to help melt the ice. Change the air filter. If it freezes again, you likely have a refrigerant leak and need to call a professional.",
+                        difficulty: 1,
+                        cost: 20,
+                    },
+                    {
+                        name: "Broken Condensate Pump",
+                        diagnosis: "If your system is located in a basement or attic, it may use a pump to move the condensate water. If the pump fails, the water will overflow.",
+                        solution: "Check if the pump has power. If it does but isn't running, it likely needs to be replaced. This is a moderately simple DIY task for those comfortable with basic plumbing and wiring.",
+                        difficulty: 3,
+                        cost: 100,
+                    }
+                ]
+            }
+        };
+
+        const symptomsGrid = document.getElementById('symptoms-grid');
+        const diagnosticDashboard = document.getElementById('diagnostic-dashboard');
+        const dashboardTitle = document.getElementById('dashboard-title');
+        const causesList = document.getElementById('causes-list');
+        const detailsPanel = document.getElementById('details-panel');
+        const detailsTitle = document.getElementById('details-title');
+        const detailsDiagnosis = document.getElementById('details-diagnosis');
+        const detailsSolution = document.getElementById('details-solution');
+        const repairChartCanvas = document.getElementById('repair-chart');
+        let repairChart = null;
+
+        function createSymptomCards() {
+            for (const key in acData) {
+                const symptom = acData[key];
+                const card = document.createElement('div');
+                card.className = 'symptom-card bg-white p-6 rounded-xl shadow-md cursor-pointer flex flex-col items-center text-center';
+                card.dataset.symptomKey = key;
+                card.innerHTML = `
+                    <div class="text-5xl mb-4">${symptom.icon}</div>
+                    <h3 class="text-xl font-semibold text-slate-800">${symptom.title}</h3>
+                `;
+                card.addEventListener('click', () => handleSymptomSelect(key));
+                symptomsGrid.appendChild(card);
+            }
+        }
+
+        function handleSymptomSelect(symptomKey) {
+            diagnosticDashboard.classList.remove('hidden');
+            detailsPanel.classList.add('hidden');
+            const symptom = acData[symptomKey];
+            dashboardTitle.textContent = `Diagnosing: ${symptom.title}`;
+            
+            causesList.innerHTML = '';
+            symptom.causes.forEach((cause, index) => {
+                const item = document.createElement('div');
+                item.className = 'cause-item p-4 border border-slate-200 rounded-lg cursor-pointer hover:bg-blue-500 hover:text-white';
+                item.textContent = cause.name;
+                item.addEventListener('click', () => {
+                    document.querySelectorAll('.cause-item').forEach(el => el.classList.remove('active'));
+                    item.classList.add('active');
+                    displayDetails(symptomKey, index);
+                });
+                causesList.appendChild(item);
+            });
+            window.scrollTo({
+                top: diagnosticDashboard.offsetTop - 20,
+                behavior: 'smooth'
+            });
+        }
+
+        function displayDetails(symptomKey, causeIndex) {
+            detailsPanel.classList.remove('hidden');
+            const cause = acData[symptomKey].causes[causeIndex];
+            detailsTitle.textContent = cause.name;
+            detailsDiagnosis.innerHTML = cause.diagnosis;
+            detailsSolution.innerHTML = cause.solution.replace('call an electrician', '<strong class="text-red-600">call an electrician</strong>').replace('call a qualified HVAC professional', '<strong class="text-red-600">call a qualified HVAC professional</strong>').replace('call an HVAC technician', '<strong class="text-red-600">call an HVAC technician</strong>');
+            updateChart(cause.difficulty, cause.cost);
+        }
+
+        function updateChart(difficulty, cost) {
+            if (repairChart) {
+                repairChart.destroy();
+            }
+
+            const costLabel = cost === 0 ? 'Free' : `$${cost}`;
+            const difficultyLabels = ['Very Easy', 'Easy', 'Moderate', 'Hard', 'Pro Only'];
+
+            const ctx = repairChartCanvas.getContext('2d');
+            repairChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['DIY Difficulty', 'Est. Pro Cost'],
+                    datasets: [{
+                        label: 'Repair Analysis',
+                        data: [difficulty, cost],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)',
+                            'rgba(239, 68, 68, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(59, 130, 246, 1)',
+                            'rgba(239, 68, 68, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    return this.getLabelForValue(value).includes('$') ? '$' + value : value;
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (context.dataIndex === 0) {
+                                        return `Difficulty: ${difficulty} of 5 (${difficultyLabels[difficulty-1]})`;
+                                    }
+                                    if (context.dataIndex === 1) {
+                                        return `Est. Cost: ${costLabel}`;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', createSymptomCards);
+    </script>
+</body>
+</html>
